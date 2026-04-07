@@ -1,0 +1,10 @@
+/build/
+/dist/
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/nbactions.xml
+*.class
+*.log
+Thumbs.db
+.DS_Store
