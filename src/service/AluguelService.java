@@ -13,8 +13,16 @@ public class AluguelService {
     private final LivroDAO livroDAO = new LivroDAO();
     private final AluguelDAO aluguelDAO = new AluguelDAO();
 
+    private final CalculoAluguelService calculoService = new CalculoAluguelService();
+    private final EstoqueService estoqueService = new EstoqueService();
+    private final ValidacaoService validacaoService = new ValidacaoService();
+
     public void alugarLivro(String nomeCliente, String email, String telefone,
-                            String tituloLivro, int quantidade, double valor) throws Exception {
+                            String tituloLivro, int quantidade, double valorUnitario) throws Exception {
+
+        if (!validacaoService.nomeValido(nomeCliente)) {
+            throw new Exception("Nome do cliente inválido.");
+        }
 
         Livro livro = livroDAO.buscarPorTitulo(tituloLivro);
 
@@ -22,9 +30,11 @@ public class AluguelService {
             throw new Exception("Livro não encontrado.");
         }
 
-        if (livro.getQuantidade() < quantidade) {
+        if (!estoqueService.temEstoqueDisponivel(livro.getQuantidade(), quantidade)) {
             throw new Exception("Estoque insuficiente.");
         }
+
+        double valorTotal = calculoService.calcularValorComDesconto(quantidade, valorUnitario);
 
         Cliente cliente = new Cliente();
         cliente.setNome(nomeCliente);
@@ -32,12 +42,13 @@ public class AluguelService {
         cliente.setTelefone(telefone);
         cliente.setLivro(tituloLivro);
         cliente.setQuantidade(quantidade);
-        cliente.setValor(valor);
+        cliente.setValor(valorTotal);
         cliente.setStatusPagamento("PENDENTE");
 
         int clienteId = clienteDAO.inserirERetornarId(cliente);
 
-        livroDAO.atualizarQuantidade(livro.getId(), livro.getQuantidade() - quantidade);
+        int novoEstoque = estoqueService.baixarEstoque(livro.getQuantidade(), quantidade);
+        livroDAO.atualizarQuantidade(livro.getId(), novoEstoque);
 
         Aluguel aluguel = new Aluguel();
         aluguel.setClienteId(clienteId);
@@ -57,10 +68,12 @@ public class AluguelService {
 
         Livro livro = livroDAO.buscarPorId(aluguel.getLivroId());
 
-        livroDAO.atualizarQuantidade(
-                livro.getId(),
-                livro.getQuantidade() + aluguel.getQuantidade()
+        int estoqueAtualizado = estoqueService.reporEstoque(
+                livro.getQuantidade(),
+                aluguel.getQuantidade()
         );
+
+        livroDAO.atualizarQuantidade(livro.getId(), estoqueAtualizado);
 
         aluguelDAO.marcarDevolvido(aluguel.getId());
         clienteDAO.marcarComoPago(clienteId);

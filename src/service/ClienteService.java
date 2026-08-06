@@ -7,11 +7,18 @@ public class ClienteService {
 
     private final ClienteDAO clienteDAO = new ClienteDAO();
 
-    public void cadastrarCliente(String nome, String email, String telefone,
-                                 String livro, int quantidade, double valor) throws Exception {
+    private final CalculoAluguelService calculoService = new CalculoAluguelService();
+    private final ValidacaoService validacaoService = new ValidacaoService();
 
-        if (nome == null || nome.isBlank()) {
-            throw new Exception("Nome obrigatório.");
+    public void cadastrarCliente(String nome, String email, String telefone,
+                                 String livro, int quantidade, double valorUnitario) throws Exception {
+
+        if (!validacaoService.nomeValido(nome)) {
+            throw new Exception("Nome obrigatório (mínimo 3 letras).");
+        }
+
+        if (email != null && !email.isBlank() && !validacaoService.emailValido(email)) {
+            throw new Exception("E-mail inválido.");
         }
 
         if (quantidade <= 0) {
@@ -24,7 +31,7 @@ public class ClienteService {
         cliente.setTelefone(telefone);
         cliente.setLivro(livro);
         cliente.setQuantidade(quantidade);
-        cliente.setValor(valor);
+        cliente.setValor(calculoService.calcularValorComDesconto(quantidade, valorUnitario));
         cliente.setStatusPagamento("PENDENTE");
 
         clienteDAO.inserir(cliente);
